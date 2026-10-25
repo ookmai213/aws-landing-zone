@@ -5,3 +5,6 @@
 project1-key
 project1-key.pub
 stage5-validation/venv/
+
+# Local Ansible inventory (contains environment-specific IPs)
+stage3-ansible/inventory.ini

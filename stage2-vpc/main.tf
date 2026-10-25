@@ -19,16 +19,6 @@ provider "aws" {
   region = "ap-south-1"
 }
 
-data "terraform_remote_state" "project2" {
-  backend = "s3"
-
-  config = {
-    bucket = "aniketh-terraform-state-bucket-001"
-    key    = "project2-monitoring/terraform.tfstate"
-    region = "ap-south-1"
-  }
-}
-
 resource "aws_vpc" "main" {
   cidr_block           = "10.0.0.0/16"
   enable_dns_support   = true
@@ -228,32 +218,27 @@ resource "aws_security_group" "private_sg" {
   description = "Private RHEL server - SSH only from bastion"
   vpc_id      = aws_vpc.main.id
 
-  ingress {
-    description     = "SSH from bastion only"
-    from_port       = 22
-    to_port         = 22
-    protocol        = "tcp"
-    security_groups = [aws_security_group.bastion_sg.id]
-  }
-
-  ingress {
-    description     = "Prometheus scrape from monitoring server"
-    from_port       = 9100
-    to_port         = 9100
-    protocol        = "tcp"
-    security_groups = [data.terraform_remote_state.project2.outputs.monitoring_sg_id]
-  }
-  
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
   tags = {
     Name = "project1-private-sg"
   }
+}
+
+resource "aws_vpc_security_group_ingress_rule" "private_ssh" {
+  security_group_id            = aws_security_group.private_sg.id
+  referenced_security_group_id = aws_security_group.bastion_sg.id
+
+  from_port   = 22
+  to_port     = 22
+  ip_protocol = "tcp"
+  description = "SSH from bastion only"
+}
+
+resource "aws_vpc_security_group_egress_rule" "private_all_outbound" {
+  security_group_id = aws_security_group.private_sg.id
+
+  cidr_ipv4   = "0.0.0.0/0"
+  ip_protocol = "-1"
+  description = "Allow all outbound traffic"
 }
 
 resource "aws_instance" "bastion" {
